@@ -69,21 +69,37 @@ def _init_state() -> None:
 
 
 def _load_workbook(uploaded) -> None:
-    """Quarantine + profile a new upload; a different workbook starts a fresh session."""
+    """Save and profile an uploaded workbook with visible diagnostics."""
     from verisheet.profile import profile_workbook
 
-    data = uploaded.getvalue()
-    upload_root = Path(get_settings().artifact_dir) / "uploads"
     try:
-        path = save_upload(uploaded.name, data, upload_root)
-        profile = profile_workbook(path)
-    except ValueError as exc:
-        st.error(f"This file cannot be used: {exc}")
-        return
-    if profile.workbook_id != st.session_state.workbook_hash:
-        st.session_state.update(workbook_path=path, workbook_name=uploaded.name,
-                                workbook_hash=profile.workbook_id, profile=profile.model_dump(mode="json"),
-                                history=[], session_id=f"ui-{uuid.uuid4().hex[:12]}")
+        with st.spinner("Uploading and analysing workbook... Please wait."):
+            data = uploaded.getvalue()
+
+            upload_root = Path(get_settings().artifact_dir) / "uploads"
+            path = save_upload(uploaded.name, data, upload_root)
+
+            st.write("Upload saved successfully. Generating workbook profile...")
+
+            profile = profile_workbook(path)
+
+            if profile.workbook_id != st.session_state.workbook_hash:
+                st.session_state.update(
+                    workbook_path=path,
+                    workbook_name=uploaded.name,
+                    workbook_hash=profile.workbook_id,
+                    profile=profile.model_dump(mode="json"),
+                    history=[],
+                    session_id=f"ui-{uuid.uuid4().hex[:12]}"
+                )
+
+        st.success("Workbook uploaded and profiled successfully!")
+
+    except Exception as exc:
+        st.error(
+            f"Workbook processing failed: {type(exc).__name__}: {exc}"
+        )
+
 
 
 # --------------------------------------------------------------------------------------------
